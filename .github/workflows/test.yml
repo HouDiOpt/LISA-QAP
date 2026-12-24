@@ -1,0 +1,37 @@
+name: test
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  test:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-15-intel, windows-latest]
+    runs-on: ${{ matrix.os }}
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.12'
+      - name: Use GCC on macOS
+        if: runner.os == 'macOS'
+        run: |
+          gxx=$(ls "$(brew --prefix)"/bin/g++-[0-9]* 2>/dev/null | sort -V | tail -n 1 || true)
+          if [ -z "$gxx" ]; then
+            brew install gcc
+            gxx=$(ls "$(brew --prefix)"/bin/g++-[0-9]* | sort -V | tail -n 1)
+          fi
+          echo "CXX=$gxx" >> "$GITHUB_ENV"
+      - name: Build
+        run: ./build.sh
+      - name: Example
+        run: python lisa solve examples/grid8.dat --upper-bound 2000
+      - name: Tests
+        run: python tests/check.py --cores 2
